@@ -1,0 +1,665 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Sistema de Gestión - Centro de Acopio</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+    <style>
+        :root {
+            --primary: #2563eb; 
+            --primary-hover: #1d4ed8; 
+            --bg: #f8fafc; 
+            --card-bg: #ffffff;
+            --text: #1e293b; 
+            --text-light: #64748b; 
+            --border: #e2e8f0; 
+            --success: #16a34a;
+            --danger: #dc2626; 
+            --amber: #d97706;
+        }
+        
+        * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Segoe UI', -apple-system, BlinkMacSystemFont, Roboto, sans-serif; }
+        
+        body { 
+            background-color: var(--bg); 
+            color: var(--text); 
+            display: block; 
+            min-height: 100vh; 
+            padding-bottom: 70px; /* Espacio para barra móvil */
+        }
+
+        #status-bar { 
+            position: fixed; top: 0; left: 0; right: 0; 
+            background: #22c55e; color: white; text-align: center; 
+            padding: 0.35rem; font-size: 0.85rem; font-weight: bold; 
+            z-index: 9999; display: none; 
+        }
+        body.is-offline #status-bar { background: #f97316; display: block; }
+
+        /* --- NAVEGACIÓN --- */
+        nav { 
+            position: fixed;
+            bottom: 0; left: 0; right: 0;
+            background-color: var(--card-bg); 
+            border-top: 1px solid var(--border); 
+            padding: 0.5rem 1rem; 
+            display: flex; 
+            justify-content: space-around;
+            align-items: center;
+            z-index: 1000;
+            box-shadow: 0 -2px 10px rgba(0,0,0,0.05);
+        }
+        .logo { display: none; }
+        .nav-links { 
+            list-style: none; 
+            display: flex; 
+            width: 100%;
+            justify-content: space-around; 
+            gap: 0.25rem; 
+        }
+        .nav-links li { flex: 1; text-align: center; }
+        .nav-links button { 
+            width: 100%; 
+            padding: 0.6rem 0.4rem; 
+            background: none; border: none; border-radius: 0.5rem; 
+            color: var(--text-light); font-size: 0.85rem; font-weight: 600; 
+            cursor: pointer; transition: all 0.2s;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 0.25rem;
+        }
+        .nav-links button .icon { font-size: 1.25rem; }
+        .nav-links button.active, .nav-links button:hover { 
+            background-color: #eff6ff; color: var(--primary); 
+        }
+
+        /* --- CONTENIDO PRINCIPAL --- */
+        main { flex: 1; padding: 1rem; max-width: 1200px; margin: 0 auto; }
+        .section { display: none; animation: fadeIn 0.3s ease; }
+        .section.active { display: block; }
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(5px); } to { opacity: 1; transform: translateY(0); } }
+
+        h1 { margin: 0.5rem 0 1rem 0; color: #0f172a; font-size: 1.5rem; text-align: center; }
+        h2 { margin: 1.5rem 0 1rem 0; color: #1e293b; font-size: 1.25rem; }
+
+        /* --- GRID DE ESTADÍSTICAS --- */
+        .stats-grid { 
+            display: grid; 
+            grid-template-columns: repeat(3, 1fr); 
+            gap: 0.5rem; 
+            margin-bottom: 1.5rem; 
+        }
+        .stat-card { 
+            background: var(--card-bg); border: 1px solid var(--border); 
+            padding: 0.75rem 0.5rem; border-radius: 0.5rem; 
+            box-shadow: 0 1px 2px rgba(0,0,0,0.05); text-align: center;
+        }
+        .stat-card h3 { font-size: 0.75rem; color: var(--text-light); text-transform: uppercase; margin-bottom: 0.25rem; }
+        .stat-card p { font-size: 1.25rem; font-weight: 700; color: #0f172a; }
+
+        /* --- CONTENEDORES Y FORMULARIOS --- */
+        .card { 
+            background: var(--card-bg); border: 1px solid var(--border); 
+            border-radius: 0.75rem; padding: 1.25rem; margin-bottom: 1.5rem; 
+            box-shadow: 0 1px 3px rgba(0,0,0,0.05); 
+        }
+        .form-row { display: flex; flex-direction: column; gap: 0.75rem; margin-bottom: 0.75rem; }
+        .form-group { margin-bottom: 0.75rem; width: 100%; }
+        label { display: block; margin-bottom: 0.4rem; font-weight: 600; font-size: 0.85rem; color: #475569; }
+        input, select, textarea { 
+            width: 100%; padding: 0.65rem; border: 1px solid var(--border); 
+            border-radius: 0.375rem; font-size: 0.95rem; outline: none; background: #fff;
+        }
+        textarea { resize: vertical; height: 80px; }
+        input:focus, select:focus, textarea:focus { border-color: var(--primary); box-shadow: 0 0 0 3px rgba(37,99,235,0.1); }
+        
+        /* --- BOTONES --- */
+        button.btn-submit { 
+            background-color: var(--primary); color: white; border: none; 
+            padding: 0.75rem 1.25rem; font-size: 0.95rem; font-weight: 600; 
+            border-radius: 0.375rem; cursor: pointer; width: 100%; text-align: center;
+        }
+        button.btn-submit:hover { background-color: var(--primary-hover); }
+        button.btn-secondary { 
+            background-color: #f1f5f9; color: #334155; border: 1px solid var(--border); 
+            padding: 0.65rem 1rem; font-size: 0.9rem; font-weight: 600; 
+            border-radius: 0.375rem; cursor: pointer; 
+        }
+        button.btn-excel { 
+            background-color: var(--success); color: white; border: none; 
+            padding: 0.65rem 1rem; font-size: 0.9rem; font-weight: 600; 
+            border-radius: 0.375rem; cursor: pointer; margin-bottom: 1rem; 
+            display: inline-flex; align-items: center; justify-content: center; gap: 0.5rem; width: 100%; 
+        }
+        button.btn-excel.btn-amber { background-color: var(--amber); }
+
+        /* --- FILTROS Y BÚSQUEDA --- */
+        .search-container { display: flex; flex-direction: column; gap: 0.75rem; margin-bottom: 1.25rem; }
+        .search-container input, .search-container select { width: 100%; padding: 0.65rem; }
+
+        /* --- ITEMS TEMPORALES --- */
+        .items-lista-contenedor { background-color: #f8fafc; border: 1px dashed var(--border); border-radius: 0.5rem; padding: 0.75rem; margin-bottom: 1rem; }
+        .item-agregado-badge { background: white; border: 1px solid var(--border); padding: 0.5rem 0.75rem; border-radius: 0.375rem; display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.5rem; font-size: 0.9rem; }
+        
+        /* --- RESPONSIVIDAD DE TABLAS (MÓVIL COMO CARDS) --- */
+        .table-responsive { width: 100%; }
+        table { width: 100%; border-collapse: collapse; background: var(--card-bg); border-radius: 0.75rem; overflow: hidden; border: 1px solid var(--border); }
+        th, td { padding: 0.75rem; text-align: left; border-bottom: 1px solid var(--border); vertical-align: top; }
+        th { background-color: #f1f5f9; font-weight: 600; color: var(--text-light); font-size: 0.85rem; }
+        
+        /* Badges e info */
+        .badge { display: inline-block; padding: 0.2rem 0.4rem; border-radius: 0.25rem; font-size: 0.75rem; font-weight: 700; text-transform: uppercase; }
+        .badge-success { background: #dcfce7; color: var(--success); }
+        .badge-danger { background: #fee2e2; color: var(--danger); }
+        .stock-alert { background-color: #fee2e2; color: var(--danger); padding: 0.2rem 0.4rem; border-radius: 0.25rem; font-size: 0.75rem; font-weight: 600; display: inline-block; margin-top: 0.25rem; }
+        .action-btn { background: none; border: none; color: var(--danger); cursor: pointer; font-weight: 600; font-size: 0.9rem; padding: 0.25rem 0; text-align: left; }
+        .sub-lista-insumos { list-style: none; padding-left: 0; font-size: 0.9rem; margin-top: 0.25rem; }
+        .text-direccion, .text-contacto { font-size: 0.8rem; color: var(--text-light); display: block; margin-top: 0.25rem; }
+        .text-motivo { font-size: 0.8rem; color: #1e3a8a; background: #eff6ff; padding: 0.15rem 0.4rem; border-radius: 0.25rem; margin-top: 0.4rem; display: inline-block; font-weight: 500; }
+        .text-fecha { font-size: 0.75rem; color: var(--primary); font-weight: 600; display: block; }
+        .text-entregado-por { font-size: 0.8rem; color: var(--text-light); font-style: italic; display: block; margin-top: 0.25rem; }
+        .acciones-celda { display: flex; flex-direction: row; gap: 1rem; flex-wrap: wrap; margin-top: 0.5rem; border-top: 1px dashed var(--border); padding-top: 0.5rem; }
+
+        /* --- DISEÑO ESPECÍFICO PARA ESCRITORIO (PC) --- */
+        @media (min-width: 768px) {
+            body { display: flex; padding-bottom: 0; }
+            
+            /* Cambiar navegación a barra lateral izquierda */
+            nav { 
+                position: sticky; top: 0; height: 100vh; width: 260px; 
+                flex-direction: column; justify-content: flex-start; gap: 2.5rem; 
+                padding: 2.5rem 1rem; border-right: 1px solid var(--border); border-top: none;
+                box-shadow: none;
+            }
+            .logo { display: block; }
+            .logo h2 { color: var(--primary); font-size: 1.5rem; text-align: center; }
+            .nav-links { flex-direction: column; gap: 0.5rem; justify-content: flex-start; }
+            .nav-links button { 
+                flex-direction: row; gap: 0.75rem; padding: 0.75rem 1rem; 
+                text-align: left; font-size: 0.95rem; justify-content: flex-start;
+            }
+            .nav-links button .icon { font-size: 1.1rem; }
+
+            /* Contenido principal */
+            main { padding: 2rem 3rem; margin: 0; max-width: none; }
+            h1 { text-align: left; font-size: 2rem; margin-bottom: 1.5rem; }
+            h2 { font-size: 1.5rem; }
+
+            /* Formularios y diseño de filas */
+            .form-row { flex-direction: row; gap: 1rem; }
+            button.btn-submit { width: auto; display: inline-block; }
+            button.btn-excel { width: auto; }
+            .search-container { flex-direction: row; }
+            .search-container input { flex: 2; }
+            .search-container select { flex: 1; }
+
+            /* Grid de estadísticas */
+            .stats-grid { grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 1rem; }
+            .stat-card { padding: 1.25rem; text-align: left; }
+            .stat-card h3 { font-size: 0.85rem; }
+            .stat-card p { font-size: 1.75rem; }
+            
+            /* Ajustes en celdas de acciones */
+            .acciones-celda { flex-direction: column; gap: 0.4rem; margin-top: 0; border-top: none; padding-top: 0; }
+        }
+
+        /* --- RESPONSIVIDAD PARA PANTALLAS PEQUEÑAS (TELÉFONOS) --- */
+        @media (max-width: 767px) {
+            /* Transformar tablas en formato de tarjetas legibles para evitar scroll horizontal molesto */
+            table, thead, tbody, th, td, tr { display: block; }
+            thead tr { position: absolute; top: -9999px; left: -9999px; } /* Ocultar cabeceras en celular */
+            tr { 
+                background: white; border: 1px solid var(--border); 
+                border-radius: 0.5rem; margin-bottom: 1rem; padding: 1rem;
+                box-shadow: 0 1px 2px rgba(0,0,0,0.02);
+            }
+            td { border: none; padding: 0.25rem 0; position: relative; }
+            td::before {
+                content: attr(data-label);
+                display: block; font-weight: 700; font-size: 0.75rem; 
+                color: var(--text-light); text-transform: uppercase; margin-bottom: 0.15rem;
+            }
+            /* Espaciados específicos en celular */
+            .panel-articulo-temporal { flex-direction: column; }
+            .panel-articulo-temporal button { width: 100%; margin-top: 0.5rem; }
+        }
+    </style>
+</head>
+<body>
+    <div id="status-bar">Modo sin conexión activo (Datos seguros localmente)</div>
+    
+    <!-- Barra lateral en PC / Barra inferior en Celular -->
+    <nav>
+        <div class="logo"><h2>AcopioConect</h2></div>
+        <ul class="nav-links">
+            <li><button class="nav-btn" data-section="recepcion"><span class="icon">📥</span><span>Ingresos</span></button></li>
+            <li><button class="nav-btn" data-section="solicitudes"><span class="icon">📋</span><span>Solicitudes</span></button></li>
+            <li><button class="nav-btn" data-section="inventario"><span class="icon">📦</span><span>Inventario</span></button></li>
+        </ul>
+    </nav>
+    
+    <main>
+        <!-- SECCIÓN 1: RECEPCIÓN -->
+        <section id="recepcion" class="section">
+            <h1>Cargar Ingreso (Donaciones)</h1>
+            <button class="btn-excel btn-amber" id="btn-exp-entradas">📥 Exportar Entradas (.xlsx)</button>
+            <div class="card">
+                <form id="form-insumo">
+                    <div class="form-group"><label>Nombre del Insumo</label><input type="text" id="insumo-nombre" placeholder="Ej. Arroz, Agua" required></div>
+                    <div class="form-group"><label>Categoría</label>
+                        <select id="insumo-categoria" required>
+                            <option value="Alimentos no perecederos">Alimentos no perecederos</option>
+                            <option value="Agua e Hidratación">Agua e Hidratación</option>
+                            <option value="Ropa y Abrigo">Ropa y Abrigo</option>
+                            <option value="Higiene Personal">Higiene Personal</option>
+                            <option value="Medicamentos / Primeros Auxilios">Medicamentos / Primeros Auxilios</option>
+                            <option value="Otros">Otros</option>
+                        </select>
+                    </div>
+                    <div class="form-row">
+                        <div class="form-group"><label>Cantidad</label><input type="number" id="insumo-cantidad" min="1" required></div>
+                        <div class="form-group"><label>Unidad</label>
+                            <select id="insumo-unidad" required>
+                                <option value="Unidades">Unidades</option><option value="Kilos">Kilos</option><option value="Litros">Litros</option><option value="Bultos">Bultos</option><option value="Cajas">Cajas</option>
+                            </select>
+                        </div>
+                    </div>
+                    <div class="form-row">
+                        <div class="form-group"><label>Estado de Origen</label>
+                            <select id="insumo-origen" required>
+                                <option value="Distrito Capital">Distrito Capital</option><option value="Miranda">Miranda</option><option value="Zulia">Zulia</option><option value="Aragua">Aragua</option><option value="Carabobo">Carabobo</option><option value="Lara">Lara</option><option value="Táchira">Táchira</option><option value="Internacional">Internacional</option>
+                            </select>
+                        </div>
+                        <div class="form-group"><label>Donante (Opcional)</label><input type="text" id="insumo-donante" placeholder="Ej. Anónimo, Empresa X"></div>
+                    </div>
+                    <button type="submit" class="btn-submit">Registrar Entrada</button>
+                </form>
+            </div>
+        </section>
+
+        <!-- SECCIÓN 2: SOLICITUDES -->
+        <section id="solicitudes" class="section">
+            <h1>Gestión de Solicitudes de Ayuda</h1>
+            <div class="stats-grid">
+                <div class="stat-card"><h3>Total</h3><p id="stat-sol-totales">0</p></div>
+                <div class="stat-card"><h3>Entregadas</h3><p id="stat-sol-entregadas" style="color:var(--success)">0</p></div>
+                <div class="stat-card"><h3>Pendientes</h3><p id="stat-sol-pendientes" style="color:var(--danger)">0</p></div>
+            </div>
+            
+            <div class="card">
+                <form id="form-solicitud">
+                    <input type="hidden" id="edit-sol-id" value="">
+                    <div class="form-group"><label id="titulo-formulario-solicitud" style="font-size:1.1rem; font-weight:700;">Crear Nueva Solicitud</label></div>
+                    <div class="form-group"><label>Beneficiario / Comunidad</label><input type="text" id="sol-beneficiario" required></div>
+                    <div class="form-row">
+                        <div class="form-group"><label>Contacto</label><input type="text" id="sol-contacto-nombre" required></div>
+                        <div class="form-group"><label>Teléfono</label><input type="tel" id="sol-contacto-telefono" required></div>
+                    </div>
+                    <div class="form-group"><label>Motivo</label><input type="text" id="sol-motivo" required></div>
+                    <div class="form-group"><label>Dirección</label><textarea id="sol-direccion" required></textarea></div>
+                    
+                    <label>Artículos requeridos:</label>
+                    <div class="items-lista-contenedor" id="lista-items-temporal"><p id="txt-vacio" style="color:var(--text-light)">Añada ítems con el panel inferior.</p></div>
+                    
+                    <div class="form-row panel-articulo-temporal" style="background:#f1f5f9; padding:0.85rem; border-radius:0.5rem; margin-bottom:1rem;">
+                        <div style="flex:2; display:flex; gap:0.5rem; width:100%;">
+                            <input type="text" id="sol-articulo" placeholder="Artículo" style="flex:2;">
+                            <input type="number" id="sol-cantidad" placeholder="Cant." style="flex:1;">
+                        </div>
+                        <div style="flex:1; display:flex; gap:0.5rem; width:100%;">
+                            <select id="sol-unidad" style="flex:1;"><option value="Unidades">Unidades</option><option value="Kilos">Kilos</option><option value="Litros">Litros</option></select>
+                            <button type="button" class="btn-secondary" id="btn-add-temporal">➕</button>
+                        </div>
+                    </div>
+                    
+                    <div class="form-group"><label>Urgencia</label><select id="sol-urgencia"><option value="Alta">Alta 🚨</option><option value="Media">Media ⚠️</option><option value="Baja">Baja ✅</option></select></div>
+                    <div style="display: flex; flex-direction:column; gap: 0.5rem;">
+                        <button type="submit" class="btn-submit" id="btn-guardar-solicitud">Guardar Solicitud Completa</button>
+                        <button type="button" class="btn-secondary" id="btn-cancelar-edicion" style="display: none; width:100%;">Cancelar Edición</button>
+                    </div>
+                </form>
+            </div>
+
+            <h2>Historial de Solicitudes</h2>
+            <div class="search-container">
+                <input type="text" id="busqueda-solicitud" placeholder="🔍 Buscar beneficiario o motivo...">
+                <select id="filtro-estado-solicitud"><option value="Todos">Todos los Estados</option><option value="Pendiente">Pendientes</option><option value="Entregado">Entregados</option></select>
+                <button class="btn-excel btn-amber" id="btn-exp-movimientos">📋 Exportar Salidas (.xlsx)</button>
+            </div>
+            
+            <div class="table-responsive">
+                <table id="tabla-solicitudes-container">
+                    <thead><tr><th>Fecha Creación</th><th>Beneficiario e Info</th><th>Insumos</th><th>Urgencia</th><th>Estado</th><th>Acciones</th></tr></thead>
+                    <tbody id="tabla-solicitudes"></tbody>
+                </table>
+            </div>
+        </section>
+
+        <!-- SECCIÓN 3: INVENTARIO -->
+        <section id="inventario" class="section">
+            <h1>Inventario General Consolidado</h1>
+            <div class="stats-grid">
+                <div class="stat-card"><h3>Rubros</h3><p id="stat-inv-rubros">0</p></div>
+                <div class="stat-card"><h3>Alertas</h3><p id="stat-inv-alertas" style="color:var(--amber)">0</p></div>
+            </div>
+            <div class="search-container">
+                <input type="text" id="busqueda-inventario" placeholder="🔍 Buscar rubro en almacén...">
+                <select id="filtro-categoria-inventario">
+                    <option value="Todas">Todas las Categorías</option>
+                    <option value="Alimentos no perecederos">Alimentos no perecederos</option>
+                    <option value="Agua e Hidratación">Agua e Hidratación</option>
+                    <option value="Ropa y Abrigo">Ropa y Abrigo</option>
+                    <option value="Higiene Personal">Higiene Personal</option>
+                    <option value="Medicamentos / Primeros Auxilios">Medicamentos / Primeros Auxilios</option>
+                    <option value="Otros">Otros</option>
+                </select>
+                <button class="btn-excel" id="btn-exp-inventario">📊 Exportar Stock (.xlsx)</button>
+            </div>
+            
+            <div class="table-responsive">
+                <table>
+                    <thead><tr><th>Artículo</th><th>Categoría</th><th>Stock Disponible</th><th>Historial Donantes</th><th>Acción</th></tr></thead>
+                    <tbody id="tabla-inventario"></tbody>
+                </table>
+            </div>
+        </section>
+    </main>
+
+    <script>
+        let inventario = JSON.parse(localStorage.getItem('acopio_inventario')) || {};
+        let solicitudes = JSON.parse(localStorage.getItem('acopio_solicitudes')) || [];
+        let entradasHistorial = JSON.parse(localStorage.getItem('acopio_entradas_historial')) || [];
+        let insumosSolicitudTemporal = [];
+
+        function normalizarTexto(t) { return t.trim().toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, ""); }
+        function obtenerFecha() { return new Date().toLocaleString('es-VE', { timeZone: 'America/Caracas' }); }
+
+        function switchSection(id) {
+            document.querySelectorAll('.section').forEach(s => s.classList.remove('active'));
+            document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('active'));
+            const sDest = document.getElementById(id); if(sDest) sDest.classList.add('active');
+            const bDest = document.querySelector(`.nav-btn[data-section="${id}"]`); if(bDest) bDest.classList.add('active');
+            if(id === 'inventario') renderInventario();
+            if(id === 'solicitudes') renderSolicitudes();
+            window.scrollTo(0,0);
+        }
+
+        document.querySelectorAll('.nav-btn').forEach(b => {
+            b.addEventListener('click', function() { switchSection(this.getAttribute('data-section')); });
+        });
+
+        function registrarInsumo(e) {
+            e.preventDefault();
+            const nom = document.getElementById('insumo-nombre').value.trim();
+            const cat = document.getElementById('insumo-categoria').value;
+            const cant = parseInt(document.getElementById('insumo-cantidad').value);
+            const uni = document.getElementById('insumo-unidad').value;
+            const ori = document.getElementById('insumo-origen').value;
+            const don = document.getElementById('insumo-donante').value.trim() || "Anónimo";
+            const f = obtenerFecha();
+
+            entradasHistorial.push({ fecha:f, articulo:nom, categoria:cat, cantidad:cant, unidad:uni, origen:ori, donante:don });
+            const clave = `${normalizarTexto(nom)}_${normalizarTexto(uni)}`;
+            const donInfo = `${don} (${ori}) [${f}]`;
+
+            if(inventario[clave]) { inventario[clave].cantidad += cant; inventario[clave].donante += ` | ${donInfo}`; }
+            else { inventario[clave] = { nombre: nom.charAt(0).toUpperCase()+nom.slice(1), categoria:cat, cantidad:cant, unidad:uni, donante:donInfo }; }
+            
+            guardarDatos(); alert('Entrada registrada exitosamente.'); document.getElementById('form-insumo').reset();
+        }
+
+        function agregarInsumoATemporal() {
+            const art = document.getElementById('sol-articulo').value.trim();
+            const cant = parseInt(document.getElementById('sol-cantidad').value);
+            const uni = document.getElementById('sol-unidad').value;
+            if(!art || isNaN(cant) || cant <= 0) return alert('Por favor, indique datos válidos.');
+            insumosSolicitudTemporal.push({ articulo:art, cantidad:cant, unidad:uni });
+            document.getElementById('sol-articulo').value = ''; document.getElementById('sol-cantidad').value = '';
+            actualizarListaTemporal();
+        }
+
+        function actualizarListaTemporal() {
+            const cont = document.getElementById('lista-items-temporal');
+            if(insumosSolicitudTemporal.length === 0) { cont.innerHTML = '<p style="color:var(--text-light)">Añada ítems con el panel inferior.</p>'; return; }
+            cont.innerHTML = '';
+            insumosSolicitudTemporal.forEach((item, idx) => {
+                const d = document.createElement('div'); d.className = 'item-agregado-badge';
+                d.innerHTML = `<span>• <strong>${item.articulo}</strong> - ${item.cantidad} ${item.unidad}</span>`;
+                const b = document.createElement('button'); b.type="button"; b.className='action-btn'; b.innerText='✕';
+                b.onclick = () => { insumosSolicitudTemporal.splice(idx, 1); actualizarListaTemporal(); };
+                d.appendChild(b); cont.appendChild(d);
+            });
+        }
+
+        function registrarSolicitud(e) {
+            e.preventDefault();
+            if(insumosSolicitudTemporal.length === 0) return alert('Debe añadir al menos un artículo requerido.');
+            
+            const editId = document.getElementById('edit-sol-id').value;
+
+            if (editId) {
+                const idx = solicitudes.findIndex(s => s.id == editId);
+                if (idx !== -1) {
+                    solicitudes[idx].beneficiario = document.getElementById('sol-beneficiario').value.trim();
+                    solicitudes[idx].contactoNombre = document.getElementById('sol-contacto-nombre').value.trim();
+                    solicitudes[idx].contactoTelefono = document.getElementById('sol-contacto-telefono').value.trim();
+                    solicitudes[idx].motivo = document.getElementById('sol-motivo').value.trim();
+                    solicitudes[idx].direccion = document.getElementById('sol-direccion').value.trim();
+                    solicitudes[idx].insumos = [...insumosSolicitudTemporal];
+                    solicitudes[idx].urgencia = document.getElementById('sol-urgencia').value;
+                    alert('Solicitud modificada con éxito.');
+                }
+            } else {
+                solicitudes.push({
+                    id: Date.now(), fecha: obtenerFecha(), beneficiario: document.getElementById('sol-beneficiario').value.trim(),
+                    contactoNombre: document.getElementById('sol-contacto-nombre').value.trim(), contactoTelefono: document.getElementById('sol-contacto-telefono').value.trim(),
+                    motivo: document.getElementById('sol-motivo').value.trim(), direccion: document.getElementById('sol-direccion').value.trim(),
+                    insumos: [...insumosSolicitudTemporal], urgencia: document.getElementById('sol-urgencia').value, estado: 'Pendiente',
+                    entregadoPor: '', fechaDespacho: ''
+                });
+                alert('Solicitud creada con éxito.');
+            }
+
+            guardarDatos(); 
+            limpiarFormularioSolicitud();
+            renderSolicitudes();
+        }
+
+        function editarSolicitud(id) {
+            const sol = solicitudes.find(s => s.id === id);
+            if (!sol) return;
+
+            document.getElementById('edit-sol-id').value = sol.id;
+            document.getElementById('sol-beneficiario').value = sol.beneficiario;
+            document.getElementById('sol-contacto-nombre').value = sol.contactoNombre;
+            document.getElementById('sol-contacto-telefono').value = sol.contactoTelefono;
+            document.getElementById('sol-motivo').value = sol.motivo;
+            document.getElementById('sol-direccion').value = sol.direccion;
+            document.getElementById('sol-urgencia').value = sol.urgencia;
+
+            insumosSolicitudTemporal = [...sol.insumos];
+            actualizarListaTemporal();
+
+            document.getElementById('titulo-formulario-solicitud').innerText = "✏️ Editando Solicitud Existente";
+            document.getElementById('btn-guardar-solicitud').innerText = "Actualizar Cambios";
+            document.getElementById('btn-cancelar-edicion').style.display = "inline-block";
+
+            document.getElementById('form-solicitud').scrollIntoView({ behavior: 'smooth' });
+        }
+
+        function limpiarFormularioSolicitud() {
+            document.getElementById('edit-sol-id').value = "";
+            document.getElementById('form-solicitud').reset();
+            insumosSolicitudTemporal = [];
+            actualizarListaTemporal();
+            document.getElementById('titulo-formulario-solicitud').innerText = "Crear Nueva Solicitud";
+            document.getElementById('btn-guardar-solicitud').innerText = "Guardar Solicitud Completa";
+            document.getElementById('btn-cancelar-edicion').style.display = "none";
+        }
+
+        document.getElementById('btn-cancelar-edicion').onclick = limpiarFormularioSolicitud;
+
+        function despacharSolicitud(id) {
+            const sol = solicitudes.find(s => s.id === id); if(!sol) return;
+            
+            let stockOk = true, msg = "";
+            sol.insumos.forEach(i => {
+                const c = `${normalizarTexto(i.articulo)}_${normalizarTexto(i.unidad)}`;
+                const disp = inventario[c] ? inventario[c].cantidad : 0;
+                if(disp < i.cantidad) { stockOk = false; msg += `\n- "${i.articulo}": requerido ${i.cantidad}, disponible ${disp}`; }
+            });
+            if(!stockOk) return alert(`Stock insuficiente:${msg}`);
+            
+            let despachador = prompt("Por favor, ingrese Nombre y Apellido de quien realiza la entrega:");
+            if (despachador === null) return; 
+            despachador = despachador.trim();
+            if (!despachador) return alert("Error: Debe indicar un nombre válido para registrar el despacho.");
+
+            sol.insumos.forEach(i => {
+                const c = `${normalizarTexto(i.articulo)}_${normalizarTexto(i.unidad)}`;
+                inventario[c].cantidad -= i.cantidad; if(inventario[c].cantidad <= 0) delete inventario[c];
+            });
+            
+            sol.estado = 'Entregado'; 
+            sol.fechaDespacho = obtenerFecha(); 
+            sol.entregadoPor = despachador;
+            
+            guardarDatos(); renderSolicitudes(); alert('Despacho registrado de manera exitosa.');
+        }
+
+        function renderInventario() {
+            const tbody = document.getElementById('tabla-inventario'); tbody.innerHTML = '';
+            const bus = normalizarTexto(document.getElementById('busqueda-inventario').value);
+            const catFiltro = document.getElementById('filtro-categoria-inventario').value;
+            let countRubros = 0, countAlertas = 0;
+
+            Object.keys(inventario).forEach(k => {
+                const it = inventario[k];
+                const matchBus = normalizarTexto(it.nombre).includes(bus);
+                const matchCat = catFiltro === "Todas" || it.categoria === catFiltro;
+                if(matchBus && matchCat) {
+                    countRubros++; const esBajo = it.cantidad < 10; if(esBajo) countAlertas++;
+                    const tr = document.createElement('tr');
+                    
+                    tr.innerHTML = `
+                        <td data-label="Artículo"><strong>${it.nombre}</strong></td>
+                        <td data-label="Categoría">${it.categoria}</td>
+                        <td data-label="Stock Disponible">
+                            <span class="badge badge-success">${it.cantidad} ${it.unidad}</span><br>
+                            ${esBajo ? '<span class="stock-alert">⚠️ Stock Bajo</span>':''}
+                        </td>
+                        <td data-label="Historial Donantes" style="font-size:0.85rem; max-width:250px; overflow:hidden;">${it.donante}</td>
+                    `;
+                    
+                    const td = document.createElement('td'); td.setAttribute('data-label', 'Acción');
+                    const b = document.createElement('button'); b.className='action-btn'; b.innerText='🗑️ Eliminar';
+                    b.onclick = () => { if(confirm('¿Eliminar rubro por completo?')) { delete inventario[k]; guardarDatos(); renderInventario(); } };
+                    td.appendChild(b); tr.appendChild(td); tbody.appendChild(tr);
+                }
+            });
+            document.getElementById('stat-inv-rubros').innerText = countRubros;
+            document.getElementById('stat-inv-alertas').innerText = countAlertas;
+        }
+
+        function renderSolicitudes() {
+            const tbody = document.getElementById('tabla-solicitudes'); tbody.innerHTML = '';
+            const bus = normalizarTexto(document.getElementById('busqueda-solicitud').value);
+            const estFiltro = document.getElementById('filtro-estado-solicitud').value;
+            let t = 0, e = 0, p = 0;
+
+            solicitudes.forEach(sol => {
+                if(sol.estado === 'Pendiente') p++; else e++; t++;
+                const matchBus = normalizarTexto(sol.beneficiario).includes(bus) || normalizarTexto(sol.motivo).includes(bus);
+                const matchEst = estFiltro === "Todos" || sol.estado === estFiltro;
+                if(matchBus && matchEst) {
+                    let insHtml = '<ul class="sub-lista-insumos">'; sol.insumos.forEach(i => insHtml += `<li>• ${i.articulo} (${i.cantidad} ${i.unidad})</li>`); insHtml += '</ul>';
+                    
+                    let celdaDespachoInfo = "";
+                    if(sol.estado === 'Entregado') {
+                        celdaDespachoInfo = `<span class="text-entregado-por">👤 Entregado por: <strong>${sol.entregadoPor || 'No registrado'}</strong></span>
+                                             <span class="text-fecha" style="color:var(--success)">⏱️ Despacho: ${sol.fechaDespacho || ''}</span>`;
+                    }
+
+                    const tr = document.createElement('tr');
+                    tr.innerHTML = `
+                        <td data-label="Fecha Creación"><span class="text-fecha">📅 ${sol.fecha}</span></td>
+                        <td data-label="Beneficiario e Info">
+                            <strong>${sol.beneficiario}</strong>
+                            <span class="text-contacto">👤 Ref: ${sol.contactoNombre} (${sol.contactoTelefono})</span>
+                            <span class="text-direccion">📍 ${sol.direccion}</span>
+                            <span class="text-motivo">${sol.motivo}</span>
+                            ${celdaDespachoInfo}
+                        </td>
+                        <td data-label="Insumos">${insHtml}</td>
+                        <td data-label="Urgencia">${sol.urgencia}</td>
+                        <td data-label="Estado"><span class="badge ${sol.estado==='Pendiente'?'badge-danger':'badge-success'}">${sol.estado}</span></td>
+                    `;
+                    
+                    const td = document.createElement('td'); td.setAttribute('data-label', 'Acciones');
+                    const div = document.createElement('div'); div.className='acciones-celda';
+                    
+                    if(sol.estado === 'Pendiente') {
+                        const btnEnt = document.createElement('button'); btnEnt.className='action-btn'; btnEnt.style.color='var(--primary)'; btnEnt.innerText='✔ Entregar'; btnEnt.onclick = () => despacharSolicitud(sol.id); div.appendChild(btnEnt);
+                    }
+                    
+                    const btnEdit = document.createElement('button'); btnEdit.className='action-btn'; btnEdit.style.color='var(--amber)'; btnEdit.innerText='✏️ Editar';
+                    btnEdit.onclick = () => editarSolicitud(sol.id);
+                    div.appendChild(btnEdit);
+
+                    const btnDel = document.createElement('button'); btnDel.className='action-btn'; btnDel.innerText='🗑️ Eliminar';
+                    btnDel.onclick = () => { if(confirm('¿Eliminar esta solicitud permanentemente?')) { solicitudes = solicitudes.filter(s => s.id !== sol.id); guardarDatos(); renderSolicitudes(); } };
+                    div.appendChild(btnDel); 
+                    
+                    td.appendChild(div); tr.appendChild(td); tbody.appendChild(tr);
+                }
+            });
+            document.getElementById('stat-sol-totales').innerText = t; document.getElementById('stat-sol-entregadas').innerText = e; document.getElementById('stat-sol-pendientes').innerText = p;
+        }
+
+        function guardarDatos() {
+            localStorage.setItem('acopio_inventario', JSON.stringify(inventario));
+            localStorage.setItem('acopio_solicitudes', JSON.stringify(solicitudes));
+            localStorage.setItem('acopio_entradas_historial', JSON.stringify(entradasHistorial));
+        }
+
+        // --- EXPORTACIONES ---
+        document.getElementById('btn-exp-entradas').onclick = () => {
+            if(!entradasHistorial.length) return alert('Sin datos.');
+            const out = [["FECHA", "ARTÍCULO", "CATEGORÍA", "CANTIDAD", "UNIDAD", "ORIGEN", "DONANTE"]];
+            entradasHistorial.forEach(e => out.push([e.fecha, e.articulo, e.categoria, e.cantidad, e.unidad, e.origen, e.donante]));
+            const b = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(b, XLSX.utils.aoa_to_sheet(out), "Entradas");
+            XLSX.writeFile(b, `Entradas_${new Date().toISOString().slice(0,10)}.xlsx`);
+        };
+        document.getElementById('btn-exp-inventario').onclick = () => {
+            const keys = Object.keys(inventario); if(!keys.length) return alert('Vacío.');
+            const out = [["RUBRO", "CATEGORÍA", "STOCK", "UNIDAD", "DONANTES"]];
+            keys.forEach(k => { const i = inventario[k]; out.push([i.nombre, i.categoria, i.cantidad, i.unidad, i.donante]); });
+            const b = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(b, XLSX.utils.aoa_to_sheet(out), "Inventario");
+            XLSX.writeFile(b, `Inventario_${new Date().toISOString().slice(0,10)}.xlsx`);
+        };
+        document.getElementById('btn-exp-movimientos').onclick = () => {
+            if(!solicitudes.length) return alert('Sin datos.');
+            const out = [["FECHA CREACIÓN", "BENEFICIARIO", "MOTIVO", "CONTACTO", "TELÉFONO", "DIRECCIÓN", "INSUMOS", "URGENCIA", "ESTADO", "ENTREGADO POR", "FECHA Y HORA DESPACHO"]];
+            solicitudes.forEach(s => out.push([s.fecha, s.beneficiario, s.motivo, s.contactoNombre, s.contactoTelefono, s.direccion, s.insumos.map(i=>`${i.articulo}(${i.cantidad} ${i.unidad})`).join(" | "), s.urgencia, s.estado, s.entregadoPor || "N/A", s.fechaDespacho||"N/A"]));
+            const b = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(b, XLSX.utils.aoa_to_sheet(out), "Salidas");
+            XLSX.writeFile(b, `Salidas_${new Date().toISOString().slice(0,10)}.xlsx`);
+        };
+
+        document.getElementById('form-insumo').onsubmit = registrarInsumo;
+        document.getElementById('form-solicitud').onsubmit = registrarSolicitud;
+        document.getElementById('btn-add-temporal').onclick = agregarInsumoATemporal;
+        document.getElementById('busqueda-inventario').oninput = renderInventario;
+        document.getElementById('filtro-categoria-inventario').onchange = renderInventario;
+        document.getElementById('busqueda-solicitud').oninput = renderSolicitudes;
+        document.getElementById('filtro-estado-solicitud').onchange = renderSolicitudes;
+
+        window.addEventListener('online', () => document.body.classList.remove('is-offline'));
+        window.addEventListener('offline', () => document.body.classList.add('is-offline'));
+        if(!navigator.onLine) document.body.classList.add('is-offline');
+
+        switchSection('recepcion');
+    </script>
+</body>
+</html>
